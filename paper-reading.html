@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>论文管理 · 我的文献库</title>
+    <!-- 使用 GitHub API 实现数据持久化，所有增删改操作实时同步到仓库 -->
+    <style>
+        /* ===== 全局重置 & 变量 ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #f6f8fa;
+            --card: #ffffff;
+            --border: #d0d7de;
+            --text: #24292f;
+            --text-secondary: #57606a;
+            --primary: #1f883d;
+            --primary-hover: #1a7f37;
+            --danger: #cf222e;
+            --danger-hover: #a0111f;
+            --radius: 8px;
+            --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+            --transition: 0.2s ease;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 24px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .app {
+            max-width: 900px;
+            width: 100%;
+            background: var(--card);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 32px 28px;
+            margin: 0 auto;
+        }
+
+        /* ===== 头部 ===== */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 18px;
+            margin-bottom: 24px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header h1 small {
+            font-size: 14px;
+            font-weight: 400;
+            color: var(--text-secondary);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--card);
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all var(--transition);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: #f3f4f6;
+            border-color: #b0b8c4;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+            color: #fff;
+        }
+
+        .btn-danger {
+            color: var(--danger);
+            border-color: var(--danger);
+        }
+        .btn-danger:hover {
+            background: var(--danger);
+            color: #fff;
+            border-color: var(--danger);
+        }
+
+        .btn-outline {
+            background: transparent;
+        }
+
+        .btn-sm {
+            padding: 4px 12px;
+            font-size: 13px;
+        }
+
+        .btn-icon {
+            padding: 6px 10px;
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        /* ===== 配置区域 ===== */
+        .config-bar {
+            background: #f0f6fc;
+            border: 1px solid #ddf0ff;
+            border-radius: var(--radius);
+            padding: 14px 18px;
+            margin-bottom: 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px 16px;
+        }
+
+        .config-bar .status {
+            font-size: 14px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .config-bar .status .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .config-bar .status .dot.online {
+            background: var(--primary);
+        }
+        .config-bar .status .dot.offline {
+            background: var(--danger);
+        }
+
+        .config-bar .config-fields {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            flex: 1;
+        }
+
+        .config-bar .config-fields input {
+            padding: 5px 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 13px;
+            background: #fff;
+            min-width: 140px;
+            flex: 1 0 auto;
+        }
+
+        .config-bar .config-fields input:focus {
+            outline: 2px solid #0969da33;
+            border-color: #0969da;
+        }
+
+        .config-bar .config-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        /* ===== 面包屑 ===== */
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        .breadcrumb span {
+            cursor: pointer;
+            color: #0969da;
+            font-weight: 500;
+        }
+        .breadcrumb span:hover {
+            text-decoration: underline;
+        }
+        .breadcrumb .sep {
+            color: var(--border);
+            cursor: default;
+        }
+        .breadcrumb .current {
+            color: var(--text);
+            cursor: default;
+            font-weight: 500;
+        }
+
+        /* ===== 列表 ===== */
+        .list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .list-header h2 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .list-header .count {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-secondary);
+        }
+        .empty-state .icon {
+            font-size: 40px;
+            margin-bottom: 12px;
+        }
+        .empty-state p {
+            font-size: 15px;
+        }
+
+        /* ===== 卡片列表 ===== */
+        .card-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .card-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #fafbfc;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            transition: all var(--transition);
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .card-item:hover {
+            background: #f3f4f6;
+            border-color: #b8c0cc;
+        }
+
+        .card-item .main {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+            min-width: 180px;
+        }
+
+        .card-item .main .title {
+            font-weight: 500;
+            font-size: 15px;
+            color: #0969da;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .card-item .main .title:hover {
+            text-decoration: underline;
+        }
+
+        .card-item .main .badge {
+            font-size: 12px;
+            background: #e1e4e8;
+            color: var(--text-secondary);
+            padding: 1px 10px;
+            border-radius: 12px;
+            white-space: nowrap;
+        }
+
+        .card-item .links {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .card-item .links a {
+            font-size: 13px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            transition: all var(--transition);
+        }
+        .card-item .links a:hover {
+            background: #e1e4e8;
+            color: var(--text);
+        }
+        .card-item .links a.link-primary {
+            color: #0969da;
+        }
+        .card-item .links a.link-primary:hover {
+            background: #ddf4ff;
+        }
+
+        .card-item .actions {
+            display: flex;
+            gap: 4px;
+        }
+
+        .card-item .actions .btn {
+            padding: 2px 8px;
+            font-size: 12px;
+            border-radius: 4px;
+        }
+
+        /* ===== 模态框 ===== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(2px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+            padding: 20px;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal {
+            background: #fff;
+            border-radius: var(--radius);
+            max-width: 500px;
+            width: 100%;
+            padding: 28px 32px;
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
+            animation: slideUp 0.25s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px) scale(0.97);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal h3 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        .modal .sub {
+            color: var(--text-secondary);
+            font-size: 14px;
+            margin-bottom: 18px;
+        }
+
+        .modal .field {
+            margin-bottom: 14px;
+        }
+
+        .modal .field label {
+            display: block;
+            font-weight: 500;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .modal .field input,
+        .modal .field textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+            background: #fff;
+            transition: border var(--transition);
+        }
+
+        .modal .field input:focus,
+        .modal .field textarea:focus {
+            outline: 2px solid #0969da33;
+            border-color: #0969da;
+        }
+
+        .modal .field textarea {
+            min-height: 60px;
+            resize: vertical;
+        }
+
+        .modal .field .hint {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .modal .actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        /* ===== Toast 通知 ===== */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 1000;
+            max-width: 380px;
+            width: 100%;
+        }
+
+        .toast {
+            padding: 12px 18px;
+            border-radius: var(--radius);
+            background: #1f2328;
+            color: #fff;
+            font-size: 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-left: 4px solid var(--primary);
+        }
+
+        .toast.error {
+            border-left-color: var(--danger);
+        }
+
+        .toast .close {
+            margin-left: auto;
+            cursor: pointer;
+            opacity: 0.6;
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 18px;
+            line-height: 1;
+        }
+        .toast .close:hover {
+            opacity: 1;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 700px) {
+            .app {
+                padding: 18px 14px;
+            }
+            .header h1 {
+                font-size: 20px;
+            }
+            .config-bar .config-fields input {
+                min-width: 100px;
+            }
+            .card-item {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .card-item .main {
+                min-width: auto;
+            }
+            .card-item .links {
+                justify-content: flex-start;
+            }
+            .card-item .actions {
+                justify-content: flex-end;
+            }
+            .modal {
+                padding: 20px 18px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 12px;
+            }
+            .header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .header-actions {
+                justify-content: stretch;
+            }
+            .header-actions .btn {
+                flex: 1;
+                justify-content: center;
+            }
+            .config-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .config-bar .config-fields input {
+                min-width: auto;
+            }
+        }
+
+        /* ===== 加载动画 ===== */
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--border);
+            border-top: 2px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app" id="app">
+        <!-- 头部 -->
+        <div class="header">
+            <h1>
+                📚 论文管理
+                <small>· GitHub 持久化</small>
+            </h1>
+            <div class="header-actions">
+                <button class="btn btn-outline btn-sm" id="btnConfig">⚙️ 配置</button>
+                <button class="btn btn-primary btn-sm" id="btnAddCategory">➕ 新增类目</button>
+            </div>
+        </div>
+
+        <!-- 配置栏 -->
+        <div class="config-bar" id="configBar">
+            <div class="status">
+                <span class="dot" id="statusDot"></span>
+                <span id="statusText">未连接</span>
+            </div>
+            <div class="config-fields" id="configFields">
+                <input type="text" id="cfgOwner" placeholder="GitHub 用户名" />
+                <input type="text" id="cfgRepo" placeholder="仓库名" />
+                <input type="text" id="cfgToken" placeholder="Personal Access Token (classic)" />
+            </div>
+            <div class="config-actions">
+                <button class="btn btn-primary btn-sm" id="btnConnect">连接</button>
+                <button class="btn btn-sm" id="btnResetConfig">重置</button>
+            </div>
+        </div>
+
+        <!-- 面包屑 -->
+        <div class="breadcrumb" id="breadcrumb">
+            <span id="bcHome">📂 所有类目</span>
+            <span class="sep">/</span>
+            <span class="current" id="bcCurrent">—</span>
+        </div>
+
+        <!-- 主内容 -->
+        <div id="mainContent">
+            <!-- 由 JS 动态渲染 -->
+        </div>
+    </div>
+
+    <!-- ===== 模态框 ===== -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal" id="modal">
+            <h3 id="modalTitle">标题</h3>
+            <div class="sub" id="modalSub">说明</div>
+            <div id="modalBody"></div>
+            <div class="actions">
+                <button class="btn" id="modalCancel">取消</button>
+                <button class="btn btn-primary" id="modalConfirm">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 容器 -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ============================================================ -->
+    <script>
+        (function() {
+            'use strict';
+
+            // =============================================================
+            //  1. 状态管理
+            // =============================================================
+            const STATE = {
+                // GitHub 配置
+                config: {
+                    owner: '',
+                    repo: '',
+                    token: '',
+                },
+                // 数据
+                data: {
+                    categories: [], // [{ name, papers: [{ title, arxivUrl, analysisUrl, notesUrl }] }]
+                },
+                // 当前视图
+                currentCategory: null, // null 表示首页，string 表示类目名
+                // 加载状态
+                loading: false,
+                // 是否已连接
+                connected: false,
+            };
+
+            // 数据文件在仓库中的路径
+            const DATA_PATH = 'papers.json';
+
+            // =============================================================
+            //  2. DOM 引用
+            // =============================================================
+            const $ = (s) => document.querySelector(s);
+            const $$ = (s) => document.querySelectorAll(s);
+
+            const el = {
+                app: $('#app'),
+                configBar: $('#configBar'),
+                cfgOwner: $('#cfgOwner'),
+                cfgRepo: $('#cfgRepo'),
+                cfgToken: $('#cfgToken'),
+                btnConnect: $('#btnConnect'),
+                btnResetConfig: $('#btnResetConfig'),
+                statusDot: $('#statusDot'),
+                statusText: $('#statusText'),
+                btnConfig: $('#btnConfig'),
+                btnAddCategory: $('#btnAddCategory'),
+                breadcrumb: $('#breadcrumb'),
+                bcHome: $('#bcHome'),
+                bcCurrent: $('#bcCurrent'),
+                mainContent: $('#mainContent'),
+                modalOverlay: $('#modalOverlay'),
+                modal: $('#modal'),
+                modalTitle: $('#modalTitle'),
+                modalSub: $('#modalSub'),
+                modalBody: $('#modalBody'),
+                modalCancel: $('#modalCancel'),
+                modalConfirm: $('#modalConfirm'),
+                toastContainer: $('#toastContainer'),
+            };
+
+            // =============================================================
+            //  3. Toast 通知
+            // =============================================================
+            function toast(message, type = 'info') {
+                const div = document.createElement('div');
+                div.className = `toast ${type === 'error' ? 'error' : ''}`;
+                div.innerHTML = `
+              <span>${message}</span>
+              <button class="close">&times;</button>
+            `;
+                div.querySelector('.close').addEventListener('click', () => {
+                    div.remove();
+                });
+                el.toastContainer.appendChild(div);
+                // 自动消失
+                setTimeout(() => {
+                    if (div.parentNode) div.remove();
+                }, 5000);
+            }
+
+            // =============================================================
+            //  4. 配置管理 (localStorage)
+            // =============================================================
+            function loadConfig() {
+                try {
+                    const raw = localStorage.getItem('paperManager_config');
+                    if (raw) {
+                        const c = JSON.parse(raw);
+                        STATE.config.owner = c.owner || '';
+                        STATE.config.repo = c.repo || '';
+                        STATE.config.token = c.token || '';
+                        el.cfgOwner.value = STATE.config.owner;
+                        el.cfgRepo.value = STATE.config.repo;
+                        el.cfgToken.value = STATE.config.token;
+                    }
+                } catch (_) { /* ignore */ }
+            }
+
+            function saveConfig() {
+                try {
+                    localStorage.setItem('paperManager_config', JSON.stringify(STATE.config));
+                } catch (_) { /* ignore */ }
+            }
+
+            function resetConfig() {
+                STATE.config.owner = '';
+                STATE.config.repo = '';
+                STATE.config.token = '';
+                el.cfgOwner.value = '';
+                el.cfgRepo.value = '';
+                el.cfgToken.value = '';
+                localStorage.removeItem('paperManager_config');
+                STATE.connected = false;
+                updateStatus();
+                toast('配置已重置');
+            }
+
+            function updateStatus() {
+                const dot = el.statusDot;
+                const text = el.statusText;
+                if (STATE.connected) {
+                    dot.className = 'dot online';
+                    text.textContent = `已连接 · ${STATE.config.owner}/${STATE.config.repo}`;
+                } else {
+                    dot.className = 'dot offline';
+                    text.textContent = '未连接';
+                }
+            }
+
+            // =============================================================
+            //  5. GitHub API 读写
+            // =============================================================
+            function getHeaders() {
+                return {
+                    'Authorization': `token ${STATE.config.token}`,
+                    'Accept': 'application/vnd.github.v3+json',
+                };
+            }
+
+            async function fetchFileContent() {
+                const { owner, repo, token } = STATE.config;
+                if (!owner || !repo || !token) {
+                    throw new Error('请先完善 GitHub 配置');
+                }
+                const url = `https://api.github.com/repos/${owner}/${repo}/contents/${DATA_PATH}`;
+                const res = await fetch(url, {
+                    headers: getHeaders(),
+                });
+                if (res.status === 404) {
+                    // 文件不存在，返回空数据
+                    return { content: null, sha: null };
+                }
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.message || `HTTP ${res.status}`);
+                }
+                const data = await res.json();
+                const content = atob(data.content);
+                const sha = data.sha;
+                return { content, sha };
+            }
+
+            async function writeFileContent(content, sha) {
+                const { owner, repo, token } = STATE.config;
+                if (!owner || !repo || !token) {
+                    throw new Error('请先完善 GitHub 配置');
+                }
+                const url = `https://api.github.com/repos/${owner}/${repo}/contents/${DATA_PATH}`;
+                const body = {
+                    message: `更新论文数据 ${new Date().toLocaleString()}`,
+                    content: btoa(unescape(encodeURIComponent(content))),
+                    sha: sha || undefined,
+                };
+                const res = await fetch(url, {
+                    method: 'PUT',
+                    headers: getHeaders(),
+                    body: JSON.stringify(body),
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.message || `HTTP ${res.status}`);
+                }
+                const result = await res.json();
+                return result.content.sha;
+            }
+
+            // =============================================================
+            //  6. 数据读写
+            // =============================================================
+            async function loadData() {
+                if (!STATE.connected) {
+                    // 如果未连接，但本地有数据，使用本地数据
+                    const local = localStorage.getItem('paperManager_data');
+                    if (local) {
+                        try {
+                            STATE.data = JSON.parse(local);
+                            return;
+                        } catch (_) { /* ignore */ }
+                    }
+                    STATE.data = { categories: [] };
+                    return;
+                }
+
+                try {
+                    const { content, sha } = await fetchFileContent();
+                    if (content) {
+                        const parsed = JSON.parse(content);
+                        STATE.data = parsed;
+                        // 缓存到本地
+                        localStorage.setItem('paperManager_data', JSON.stringify(parsed));
+                    } else {
+                        STATE.data = { categories: [] };
+                        localStorage.setItem('paperManager_data', JSON.stringify(STATE.data));
+                    }
+                    // 记录 sha
+                    STATE._sha = sha;
+                } catch (err) {
+                    toast('读取数据失败: ' + err.message, 'error');
+                    throw err;
+                }
+            }
+
+            async function saveData() {
+                if (!STATE.connected) {
+                    // 未连接时只保存到本地
+                    localStorage.setItem('paperManager_data', JSON.stringify(STATE.data));
+                    toast('已保存到本地 (未连接 GitHub)', 'info');
+                    return;
+                }
+
+                try {
+                    const content = JSON.stringify(STATE.data, null, 2);
+                    const sha = STATE._sha || null;
+                    const newSha = await writeFileContent(content, sha);
+                    STATE._sha = newSha;
+                    localStorage.setItem('paperManager_data', JSON.stringify(STATE.data));
+                    toast('✅ 已同步到 GitHub');
+                } catch (err) {
+                    toast('保存失败: ' + err.message, 'error');
+                    throw err;
+                }
+            }
+
+            // =============================================================
+            //  7. 连接 GitHub
+            // =============================================================
+            async function connectGitHub() {
+                const owner = el.cfgOwner.value.trim();
+                const repo = el.cfgRepo.value.trim();
+                const token = el.cfgToken.value.trim();
+
+                if (!owner || !repo || !token) {
+                    toast('请填写完整的 GitHub 配置', 'error');
+                    return;
+                }
+
+                // 测试连接
+                try {
+                    const testUrl = `https://api.github.com/repos/${owner}/${repo}`;
+                    const res = await fetch(testUrl, {
+                        headers: { 'Authorization': `token ${token}` },
+                    });
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        throw new Error(err.message || `HTTP ${res.status}`);
+                    }
+                    // 保存配置
+                    STATE.config.owner = owner;
+                    STATE.config.repo = repo;
+                    STATE.config.token = token;
+                    saveConfig();
+                    STATE.connected = true;
+                    updateStatus();
+                    toast('✅ GitHub 连接成功');
+
+                    // 加载数据
+                    await loadData();
+                    render();
+                } catch (err) {
+                    toast('连接失败: ' + err.message, 'error');
+                    STATE.connected = false;
+                    updateStatus();
+                }
+            }
+
+            // =============================================================
+            //  8. 渲染引擎
+            // =============================================================
+            function render() {
+                const { categories } = STATE.data;
+                const catName = STATE.currentCategory;
+
+                // 面包屑
+                if (catName === null) {
+                    el.bcHome.textContent = '📂 所有类目';
+                    el.bcCurrent.textContent = '—';
+                    el.bcCurrent.style.display = 'none';
+                    el.breadcrumb.querySelector('.sep').style.display = 'none';
+                } else {
+                    el.bcHome.textContent = '📂 所有类目';
+                    el.bcCurrent.textContent = catName;
+                    el.bcCurrent.style.display = 'inline';
+                    el.breadcrumb.querySelector('.sep').style.display = 'inline';
+                }
+
+                // 主内容
+                if (catName === null) {
+                    renderCategories();
+                } else {
+                    renderPapers(catName);
+                }
+            }
+
+            // ---- 渲染类目列表 ----
+            function renderCategories() {
+                const { categories } = STATE.data;
+                const container = el.mainContent;
+
+                if (!categories || categories.length === 0) {
+                    container.innerHTML = `
+                <div class="empty-state">
+                  <div class="icon">📭</div>
+                  <p>还没有论文类目，点击右上角「新增类目」开始添加</p>
+                </div>
+              `;
+                    return;
+                }
+
+                let html = `
+              <div class="list-header">
+                <h2>所有类目 <span class="count">(${categories.length})</span></h2>
+              </div>
+              <div class="card-list">
+            `;
+
+                categories.forEach((cat, idx) => {
+                    const paperCount = (cat.papers || []).length;
+                    html += `
+                <div class="card-item">
+                  <div class="main">
+                    <span class="title" data-category="${cat.name}" style="cursor:pointer;font-weight:600;font-size:16px;color:var(--text);">
+                      📁 ${cat.name}
+                    </span>
+                    <span class="badge">${paperCount} 篇</span>
+                  </div>
+                  <div class="actions">
+                    <button class="btn btn-sm btn-outline" data-action="enterCategory" data-name="${cat.name}">📂 进入</button>
+                    <button class="btn btn-sm btn-danger" data-action="deleteCategory" data-name="${cat.name}">删除</button>
+                  </div>
+                </div>
+              `;
+                });
+
+                html += `</div>`;
+                container.innerHTML = html;
+
+                // 事件绑定
+                container.querySelectorAll('[data-action="enterCategory"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const name = btn.dataset.name;
+                        STATE.currentCategory = name;
+                        render();
+                    });
+                });
+
+                container.querySelectorAll('.title[data-category]').forEach(el => {
+                    el.addEventListener('click', () => {
+                        const name = el.dataset.category;
+                        STATE.currentCategory = name;
+                        render();
+                    });
+                });
+
+                container.querySelectorAll('[data-action="deleteCategory"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const name = btn.dataset.name;
+                        openDeleteCategoryModal(name);
+                    });
+                });
+            }
+
+            // ---- 渲染论文列表 ----
+            function renderPapers(catName) {
+                const { categories } = STATE.data;
+                const cat = categories.find(c => c.name === catName);
+                const container = el.mainContent;
+
+                if (!cat) {
+                    container.innerHTML = `
+                <div class="empty-state">
+                  <div class="icon">⚠️</div>
+                  <p>类目 "${catName}" 不存在，请返回首页</p>
+                  <button class="btn btn-primary" style="margin-top:12px;" id="goHomeBtn">返回首页</button>
+                </div>
+              `;
+                    const goHome = container.querySelector('#goHomeBtn');
+                    if (goHome) {
+                        goHome.addEventListener('click', () => {
+                            STATE.currentCategory = null;
+                            render();
+                        });
+                    }
+                    return;
+                }
+
+                const papers = cat.papers || [];
+                const count = papers.length;
+
+                let html = `
+              <div class="list-header">
+                <h2>📄 ${catName} <span class="count">(${count} 篇)</span></h2>
+                <button class="btn btn-primary btn-sm" id="addPaperBtn">➕ 添加论文</button>
+              </div>
+            `;
+
+                if (count === 0) {
+                    html += `
+                <div class="empty-state">
+                  <div class="icon">📄</div>
+                  <p>该类目下还没有论文，点击「添加论文」开始</p>
+                </div>
+              `;
+                } else {
+                    html += `<div class="card-list">`;
+                    papers.forEach((paper, idx) => {
+                        const title = paper.title || '未命名论文';
+                        const arxiv = paper.arxivUrl || '#';
+                        const analysis = paper.analysisUrl || '#';
+                        const notes = paper.notesUrl || '#';
+                        html += `
+                  <div class="card-item">
+                    <div class="main">
+                      <a href="${arxiv}" target="_blank" class="title" title="打开 arXiv">${title}</a>
+                      <span class="badge">#${idx + 1}</span>
+                    </div>
+                    <div class="links">
+                      <a href="${analysis}" target="_blank" class="link-primary" title="论文解析">📖 解析</a>
+                      <a href="${notes}" target="_blank" title="论文笔记">📝 笔记</a>
+                    </div>
+                    <div class="actions">
+                      <button class="btn btn-sm btn-outline" data-action="editPaper" data-index="${idx}">✏️</button>
+                      <button class="btn btn-sm btn-danger" data-action="deletePaper" data-index="${idx}">🗑</button>
+                    </div>
+                  </div>
+                `;
+                    });
+                    html += `</div>`;
+                }
+
+                container.innerHTML = html;
+
+                // 添加论文按钮
+                const addBtn = container.querySelector('#addPaperBtn');
+                if (addBtn) {
+                    addBtn.addEventListener('click', () => {
+                        openAddPaperModal(catName);
+                    });
+                }
+
+                // 编辑/删除论文
+                container.querySelectorAll('[data-action="editPaper"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const idx = parseInt(btn.dataset.index);
+                        openEditPaperModal(catName, idx);
+                    });
+                });
+                container.querySelectorAll('[data-action="deletePaper"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const idx = parseInt(btn.dataset.index);
+                        openDeletePaperModal(catName, idx);
+                    });
+                });
+
+                // 返回首页（面包屑已支持）
+            }
+
+            // =============================================================
+            //  9. 模态框系统
+            // =============================================================
+            let modalResolve = null;
+
+            function openModal(title, sub, bodyHTML, confirmText = '确认') {
+                return new Promise((resolve) => {
+                    el.modalTitle.textContent = title;
+                    el.modalSub.textContent = sub || '';
+                    el.modalBody.innerHTML = bodyHTML;
+                    el.modalConfirm.textContent = confirmText;
+                    el.modalOverlay.classList.add('open');
+                    modalResolve = resolve;
+                });
+            }
+
+            function closeModal(result) {
+                el.modalOverlay.classList.remove('open');
+                if (modalResolve) {
+                    modalResolve(result);
+                    modalResolve = null;
+                }
+            }
+
+            el.modalCancel.addEventListener('click', () => closeModal(false));
+            el.modalConfirm.addEventListener('click', () => closeModal(true));
+            el.modalOverlay.addEventListener('click', (e) => {
+                if (e.target === el.modalOverlay) closeModal(false);
+            });
+
+            // =============================================================
+            //  10. 各类操作模态框
+            // =============================================================
+
+            // ---- 新增类目 ----
+            async function openAddCategoryModal() {
+                const html = `
+              <div class="field">
+                <label>类目名称</label>
+                <input type="text" id="modalCategoryName" placeholder="例如：计算机视觉" />
+                <div class="hint">输入唯一的类目名称</div>
+              </div>
+            `;
+                const ok = await openModal('📁 新增类目', '创建一个新的论文类目', html, '创建');
+                if (!ok) return;
+
+                const nameInput = document.getElementById('modalCategoryName');
+                const name = nameInput.value.trim();
+                if (!name) {
+                    toast('请输入类目名称', 'error');
+                    return;
+                }
+
+                const { categories } = STATE.data;
+                if (categories.some(c => c.name === name)) {
+                    toast('类目已存在', 'error');
+                    return;
+                }
+
+                categories.push({ name, papers: [] });
+                await saveData();
+                render();
+                toast(`✅ 类目 "${name}" 已创建`);
+            }
+
+            // ---- 删除类目 ----
+            async function openDeleteCategoryModal(name) {
+                const html = `
+              <p style="margin-bottom:8px;">确定要删除类目 <strong>「${name}」</strong> 吗？</p>
+              <p style="color:var(--text-secondary);font-size:14px;">该操作将同时删除类目下的所有论文，不可撤销。</p>
+            `;
+                const ok = await openModal('⚠️ 删除类目', '', html, '确认删除');
+                if (!ok) return;
+
+                const { categories } = STATE.data;
+                const idx = categories.findIndex(c => c.name === name);
+                if (idx === -1) {
+                    toast('类目不存在', 'error');
+                    return;
+                }
+                categories.splice(idx, 1);
+                if (STATE.currentCategory === name) {
+                    STATE.currentCategory = null;
+                }
+                await saveData();
+                render();
+                toast(`已删除类目 "${name}"`);
+            }
+
+            // ---- 新增论文 ----
+            async function openAddPaperModal(catName) {
+                const html = `
+              <div class="field">
+                <label>论文标题 *</label>
+                <input type="text" id="modalPaperTitle" placeholder="论文全称" />
+              </div>
+              <div class="field">
+                <label>arXiv 链接 *</label>
+                <input type="text" id="modalPaperArxiv" placeholder="https://arxiv.org/abs/xxxx.xxxxx" />
+              </div>
+              <div class="field">
+                <label>论文解析 (HTML 链接)</label>
+                <input type="text" id="modalPaperAnalysis" placeholder="analysis/paper1.html" />
+                <div class="hint">相对路径，指向您已上传的 HTML 文件</div>
+              </div>
+              <div class="field">
+                <label>论文笔记 (MD 链接)</label>
+                <input type="text" id="modalPaperNotes" placeholder="notes/paper1.md" />
+                <div class="hint">相对路径，指向您已上传的 Markdown 文件</div>
+              </div>
+            `;
+                const ok = await openModal('📄 添加论文', `在「${catName}」中添加新论文`, html, '添加');
+                if (!ok) return;
+
+                const title = document.getElementById('modalPaperTitle').value.trim();
+                const arxiv = document.getElementById('modalPaperArxiv').value.trim();
+                const analysis = document.getElementById('modalPaperAnalysis').value.trim();
+                const notes = document.getElementById('modalPaperNotes').value.trim();
+
+                if (!title || !arxiv) {
+                    toast('标题和 arXiv 链接为必填项', 'error');
+                    return;
+                }
+                if (!arxiv.startsWith('http://') && !arxiv.startsWith('https://')) {
+                    toast('请输入有效的 URL', 'error');
+                    return;
+                }
+
+                const { categories } = STATE.data;
+                const cat = categories.find(c => c.name === catName);
+                if (!cat) {
+                    toast('类目不存在', 'error');
+                    return;
+                }
+                cat.papers.push({
+                    title,
+                    arxivUrl: arxiv,
+                    analysisUrl: analysis || '',
+                    notesUrl: notes || '',
+                });
+                await saveData();
+                render();
+                toast(`✅ 论文 "${title}" 已添加`);
+            }
+
+            // ---- 编辑论文 ----
+            async function openEditPaperModal(catName, index) {
+                const { categories } = STATE.data;
+                const cat = categories.find(c => c.name === catName);
+                if (!cat || !cat.papers[index]) {
+                    toast('论文不存在', 'error');
+                    return;
+                }
+                const paper = cat.papers[index];
+
+                const html = `
+              <div class="field">
+                <label>论文标题 *</label>
+                <input type="text" id="modalPaperTitle" value="${escapeHtml(paper.title)}" />
+              </div>
+              <div class="field">
+                <label>arXiv 链接 *</label>
+                <input type="text" id="modalPaperArxiv" value="${escapeHtml(paper.arxivUrl)}" />
+              </div>
+              <div class="field">
+                <label>论文解析 (HTML 链接)</label>
+                <input type="text" id="modalPaperAnalysis" value="${escapeHtml(paper.analysisUrl || '')}" />
+              </div>
+              <div class="field">
+                <label>论文笔记 (MD 链接)</label>
+                <input type="text" id="modalPaperNotes" value="${escapeHtml(paper.notesUrl || '')}" />
+              </div>
+            `;
+
+                const ok = await openModal('✏️ 编辑论文', `修改「${catName}」中的论文`, html, '保存');
+                if (!ok) return;
+
+                const title = document.getElementById('modalPaperTitle').value.trim();
+                const arxiv = document.getElementById('modalPaperArxiv').value.trim();
+                const analysis = document.getElementById('modalPaperAnalysis').value.trim();
+                const notes = document.getElementById('modalPaperNotes').value.trim();
+
+                if (!title || !arxiv) {
+                    toast('标题和 arXiv 链接为必填项', 'error');
+                    return;
+                }
+                if (!arxiv.startsWith('http://') && !arxiv.startsWith('https://')) {
+                    toast('请输入有效的 URL', 'error');
+                    return;
+                }
+
+                const cat2 = STATE.data.categories.find(c => c.name === catName);
+                if (!cat2 || !cat2.papers[index]) {
+                    toast('论文已不存在', 'error');
+                    return;
+                }
+                cat2.papers[index] = { title, arxivUrl: arxiv, analysisUrl: analysis || '', notesUrl: notes || '' };
+                await saveData();
+                render();
+                toast(`✅ 论文已更新`);
+            }
+
+            // ---- 删除论文 ----
+            async function openDeletePaperModal(catName, index) {
+                const { categories } = STATE.data;
+                const cat = categories.find(c => c.name === catName);
+                if (!cat || !cat.papers[index]) {
+                    toast('论文不存在', 'error');
+                    return;
+                }
+                const title = cat.papers[index].title;
+
+                const html = `
+              <p>确定要删除论文 <strong>「${escapeHtml(title)}」</strong> 吗？</p>
+              <p style="color:var(--text-secondary);font-size:14px;">该操作不可撤销。</p>
+            `;
+                const ok = await openModal('⚠️ 删除论文', '', html, '确认删除');
+                if (!ok) return;
+
+                const cat2 = STATE.data.categories.find(c => c.name === catName);
+                if (!cat2 || !cat2.papers[index]) {
+                    toast('论文已不存在', 'error');
+                    return;
+                }
+                cat2.papers.splice(index, 1);
+                await saveData();
+                render();
+                toast(`已删除论文 "${title}"`);
+            }
+
+            // ---- 辅助: 转义 HTML ----
+            function escapeHtml(str) {
+                if (!str) return '';
+                return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+
+            // =============================================================
+            //  11. 事件绑定
+            // =============================================================
+
+            // 配置相关
+            el.btnConnect.addEventListener('click', connectGitHub);
+
+            el.btnResetConfig.addEventListener('click', () => {
+                if (confirm('确定要重置所有配置吗？')) {
+                    resetConfig();
+                    STATE.connected = false;
+                    updateStatus();
+                    // 如果本地有数据，仍然显示
+                    const local = localStorage.getItem('paperManager_data');
+                    if (local) {
+                        try { STATE.data = JSON.parse(local); } catch (_) { STATE.data = { categories: [] }; }
+                    } else {
+                        STATE.data = { categories: [] };
+                    }
+                    render();
+                }
+            });
+
+            el.btnConfig.addEventListener('click', () => {
+                el.configBar.scrollIntoView({ behavior: 'smooth' });
+                el.cfgOwner.focus();
+            });
+
+            // 新增类目
+            el.btnAddCategory.addEventListener('click', () => {
+                if (!STATE.connected) {
+                    toast('⚠️ 建议先连接 GitHub，否则数据仅保存在本地', 'info');
+                }
+                openAddCategoryModal();
+            });
+
+            // 面包屑首页点击
+            el.bcHome.addEventListener('click', () => {
+                STATE.currentCategory = null;
+                render();
+            });
+
+            // 键盘快捷键: ESC 关闭模态框
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (el.modalOverlay.classList.contains('open')) {
+                        closeModal(false);
+                    }
+                }
+            });
+
+            // =============================================================
+            //  12. 初始化
+            // =============================================================
+
+            async function init() {
+                loadConfig();
+
+                // 尝试从本地加载数据
+                const local = localStorage.getItem('paperManager_data');
+                if (local) {
+                    try {
+                        STATE.data = JSON.parse(local);
+                    } catch (_) { STATE.data = { categories: [] }; }
+                } else {
+                    STATE.data = { categories: [] };
+                }
+
+                // 如果有配置，尝试自动连接
+                if (STATE.config.owner && STATE.config.repo && STATE.config.token) {
+                    try {
+                        await connectGitHub();
+                        return;
+                    } catch (_) {
+                        // 自动连接失败，使用本地数据
+                        STATE.connected = false;
+                        updateStatus();
+                        toast('自动连接失败，请检查配置', 'error');
+                    }
+                }
+
+                // 未连接或连接失败
+                STATE.connected = false;
+                updateStatus();
+                render();
+
+                // 提示用户配置
+                if (!STATE.config.owner || !STATE.config.repo || !STATE.config.token) {
+                    toast('📌 请配置 GitHub 信息以启用云端同步', 'info');
+                }
+            }
+
+            // 启动
+            init();
+
+            // 暴露一些方法给调试
+            window.__paperManager = { STATE, saveData, loadData, render, connectGitHub };
+
+        })();
+    </script>
+
+</body>
+</html>
